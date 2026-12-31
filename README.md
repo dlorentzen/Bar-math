@@ -1,1 +1,1 @@
-# Bar-math
+# barbell-calculator
