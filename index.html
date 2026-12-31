@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
+  <link rel="manifest" href="/my-web-app/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#09090b" />
@@ -1080,5 +1082,15 @@
       initOfflinePWA();
     });
   </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/my-web-app/sw.js', { scope: '/my-web-app/' })
+        .then(() => console.log('Service Worker registered'))
+        .catch((err) => console.error('Service Worker error:', err));
+    });
+  }
+</script>
+
 </body>
 </html>
