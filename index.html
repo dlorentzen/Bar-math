@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Barbell Math" />
+  <title>Barbell Math Pro — Plate Loader & 1RM Calculator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            gym: {
+              bg: '#09090b',
+              card: '#121215',
+              elevated: '#1c1c21',
+              border: '#27272a',
+              accent: '#f59e0b', // Amber-500 high-vis gym accent
+              accentHover: '#d97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar & touch optimizations */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      overscroll-behavior-y: none;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.85) translateX(-8px); opacity: 0; }
+      100% { transform: scale(1) translateX(0); opacity: 1; }
+    }
+    .plate-animate {
+      animation: popIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-amber-500 selection:text-black">
+
+  <!-- Toast Notification Box (Replaces alert()) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4 w-[90%] max-w-sm">
+    <div id="toast-message" class="bg-zinc-800 border border-amber-500/50 text-white px-4 py-3 rounded-2xl shadow-2xl text-sm font-semibold text-center flex items-center justify-center gap-2">
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-gym-bg/95 backdrop-blur-md border-b border-gym-border px-4 py-3">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-zinc-950 font-black shadow-lg shadow-amber-500/20">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M3 10v4"/><path d="M21 10v4"/><path d="M6.5 4v16"/><path d="M17.5 4v16"/><path d="M2 12h20"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-none text-white">BARBELL MATH</h1>
+          <span class="text-[11px] font-medium text-zinc-400 tracking-wider uppercase">Offline Plate Loader</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Unit Toggle (LBS / KG) -->
+        <div class="bg-gym-card p-1 rounded-xl border border-gym-border flex items-center" role="group" aria-label="Weight Unit">
+          <button id="unit-lbs" onclick="setUnit('lbs')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-amber-500 text-zinc-950 shadow">
+            LBS
+          </button>
+          <button id="unit-kg" onclick="setUnit('kg')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-zinc-400 hover:text-white">
+            KG
+          </button>
+        </div>
+
+        <!-- Download Standalone App Button -->
+        <button onclick="downloadStandaloneApp()" title="Download Offline App to Phone" class="p-2.5 rounded-xl bg-gym-card hover:bg-gym-elevated border border-gym-border text-amber-400 active:scale-95 transition-all flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span class="text-xs font-bold hidden sm:inline">Save App</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-28 space-y-4">
+
+    <!-- Top Mode Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-1.5 bg-gym-card p-1.5 rounded-2xl border border-gym-border">
+      <button id="tab-target" onclick="switchTab('target')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-zinc-800 text-white shadow border border-zinc-700">
+        Target Load
+      </button>
+      <button id="tab-reverse" onclick="switchTab('reverse')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-zinc-400 hover:text-white">
+        Totalizer
+      </button>
+      <button id="tab-percent" onclick="switchTab('percent')" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-zinc-400 hover:text-white">
+        % / Ramp
+      </button>
+    </nav>
+
+    <!-- Visual Barbell Sleeve Diagram Card (Persistent across Target & Reverse modes) -->
+    <section id="barbell-visual-card" class="bg-gym-card rounded-3xl border border-gym-border p-4 shadow-xl relative overflow-hidden">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">One Side Load</span>
+          <span id="per-side-badge" class="px-2 py-0.5 rounded-md bg-zinc-800 text-amber-400 font-mono text-xs font-bold">0 lbs / side</span>
+        </div>
+        <span id="bar-label-badge" class="text-[11px] font-semibold text-zinc-400">45 lb Men's Bar</span>
+      </div>
+
+      <!-- Visual Barbell Canvas / SVG Container -->
+      <div id="barbell-diagram" class="w-full h-44 bg-zinc-950/80 rounded-2xl border border-zinc-800/80 flex items-center px-3 overflow-x-auto no-scrollbar relative select-none">
+        <!-- Rendered dynamically via JS -->
+      </div>
+
+      <!-- Exact Plate Breakdown Pill Strip -->
+      <div class="mt-3 pt-3 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
+        <div id="plate-text-summary" class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-zinc-300">
+          <span class="text-zinc-500">Empty bar</span>
+        </div>
+        <div id="remainder-warning" class="hidden text-xs font-bold text-rose-400 bg-rose-950/60 border border-rose-800/60 px-2.5 py-1 rounded-lg">
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: TARGET WEIGHT CALCULATOR ==================== -->
+    <div id="view-target" class="space-y-4">
+      <!-- Target Weight Input Box -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <label for="target-weight-input" class="text-xs font-bold uppercase tracking-wider text-zinc-400">Target Total Weight</label>
+          <button onclick="resetTargetToBar()" class="text-xs font-semibold text-zinc-400 hover:text-amber-400 transition-colors">Clear Plates</button>
+        </div>
+
+        <!-- Big Number Input + Step Buttons -->
+        <div class="flex items-center gap-2">
+          <button onclick="adjustTarget(-10)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700 transition-all">
+            -10
+          </button>
+          <button onclick="adjustTarget(-5)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700 transition-all">
+            -5
+          </button>
+          <div class="relative flex-1">
+            <input id="target-weight-input" type="number" inputmode="decimal" step="any" value="135" oninput="handleTargetInput(this.value)"
+              class="w-full h-14 bg-zinc-950 border-2 border-zinc-700 focus:border-amber-500 rounded-2xl text-center font-mono text-3xl font-extrabold text-white outline-none transition-colors" />
+            <span id="input-unit-label" class="absolute right-3 bottom-2 text-[10px] font-extrabold uppercase text-zinc-500">LBS</span>
+          </div>
+          <button onclick="adjustTarget(5)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700 transition-all">
+            +5
+          </button>
+          <button onclick="adjustTarget(10)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700 transition-all">
+            +10
+          </button>
+        </div>
+
+        <!-- Quick Preset Jumps -->
+        <div id="quick-presets" class="grid grid-cols-4 gap-2">
+          <!-- Populated dynamically based on lbs/kg -->
+        </div>
+      </section>
+
+      <!-- Barbell Selector -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">Barbell Weight</span>
+          <span id="current-bar-display" class="text-xs font-mono font-bold text-amber-400">45 lbs</span>
+        </div>
+        <div id="bar-options-grid" class="grid grid-cols-4 gap-2">
+          <!-- Populated dynamically -->
+        </div>
+        <!-- Custom Bar Input (Shown when Custom is active) -->
+        <div id="custom-bar-wrapper" class="hidden pt-2">
+          <div class="flex items-center gap-2 bg-zinc-950 p-2 rounded-xl border border-zinc-800">
+            <span class="text-xs font-semibold text-zinc-400 pl-2">Custom Bar Weight:</span>
+            <input id="custom-bar-input" type="number" inputmode="decimal" step="any" placeholder="e.g. 25" oninput="handleCustomBarInput(this.value)"
+              class="flex-1 bg-zinc-900 border border-zinc-700 focus:border-amber-500 rounded-lg px-3 py-1.5 text-right font-mono font-bold text-white outline-none" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Available Plates Inventory Toggle -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Available Plates</h2>
+            <p class="text-[11px] text-zinc-500">Tap plates to enable/disable in gym inventory</p>
+          </div>
+          <button onclick="enableAllPlates()" class="text-xs font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20">
+            Select All
+          </button>
+        </div>
+        <div id="inventory-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 2: REVERSE PLATE LOADER (TOTALIZER) ==================== -->
+    <div id="view-reverse" class="hidden space-y-4">
+      <!-- Total Weight Readout Card -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-5 text-center space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold uppercase tracking-wider text-zinc-400">Loaded Barbell Total</span>
+          <button onclick="clearReversePlates()" class="font-bold text-rose-400 hover:text-rose-300 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-lg active:scale-95 transition-all">
+            Strip Bar
+          </button>
+        </div>
+
+        <div class="py-1">
+          <div id="reverse-total-display" class="font-mono text-5xl font-black tracking-tight text-white">
+            45 <span class="text-xl font-bold text-zinc-500">lbs</span>
+          </div>
+          <div id="reverse-alt-unit" class="text-xs font-mono font-semibold text-zinc-400 mt-1">
+            ≈ 20.4 kg
+          </div>
+        </div>
+
+        <!-- Optional 1RM Comparison Input -->
+        <div class="pt-3 border-t border-zinc-800 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label for="reverse-1rm-input" class="text-xs font-bold text-zinc-400 whitespace-nowrap">Compare to 1RM:</label>
+            <input id="reverse-1rm-input" type="number" inputmode="decimal" placeholder="1RM" oninput="handle1RMInput(this.value)"
+              class="w-24 bg-zinc-950 border border-zinc-700 focus:border-amber-500 rounded-xl px-2.5 py-1.5 text-center font-mono text-sm font-bold text-white outline-none" />
+          </div>
+          <div id="reverse-1rm-pct" class="px-3 py-1.5 rounded-xl bg-zinc-800 border border-zinc-700 font-mono text-xs font-extrabold text-amber-400">
+            -- % 1RM
+          </div>
+        </div>
+      </section>
+
+      <!-- Tap-to-Add Plate Rack -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Tap Plate to Add Pair</h2>
+            <p class="text-[11px] text-zinc-500">Adds 1 plate to each side of the bar</p>
+          </div>
+          <button onclick="undoLastReversePlate()" class="text-xs font-bold text-zinc-300 hover:text-white bg-zinc-800 border border-zinc-700 px-3 py-1.5 rounded-xl active:scale-95 transition-all flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            Undo
+          </button>
+        </div>
+
+        <div id="reverse-plate-buttons" class="grid grid-cols-3 gap-2.5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: PERCENTAGE / WARM-UP RAMP CALCULATOR ==================== -->
+    <div id="view-percent" class="hidden space-y-4">
+      <section class="bg-gym-card rounded-3xl border border-gym-border p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <label for="ramp-1rm-input" class="text-xs font-bold uppercase tracking-wider text-zinc-400">1RM or Working Max</label>
+          <span class="text-[11px] font-semibold text-zinc-500">Tap any row to load bar</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="adjustRampMax(-10)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700">-10</button>
+          <button onclick="adjustRampMax(-5)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700">-5</button>
+          <div class="relative flex-1">
+            <input id="ramp-1rm-input" type="number" inputmode="decimal" value="225" oninput="handle1RMInput(this.value)"
+              class="w-full h-14 bg-zinc-950 border-2 border-zinc-700 focus:border-amber-500 rounded-2xl text-center font-mono text-3xl font-extrabold text-white outline-none transition-colors" />
+            <span id="ramp-unit-label" class="absolute right-3 bottom-2 text-[10px] font-extrabold uppercase text-zinc-500">LBS</span>
+          </div>
+          <button onclick="adjustRampMax(5)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700">+5</button>
+          <button onclick="adjustRampMax(10)" class="h-14 px-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 font-mono font-bold text-sm border border-zinc-700">+10</button>
+        </div>
+
+        <!-- Rounding Increment Option -->
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <span class="text-zinc-400 font-semibold">Round percentages to nearest:</span>
+          <div class="flex bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+            <button id="round-auto" onclick="setRoundingMode('auto')" class="px-2.5 py-1 rounded-lg font-bold bg-zinc-800 text-amber-400">Loadable</button>
+            <button id="round-5" onclick="setRoundingMode('5')" class="px-2.5 py-1 rounded-lg font-bold text-zinc-400">5</button>
+            <button id="round-1" onclick="setRoundingMode('1')" class="px-2.5 py-1 rounded-lg font-bold text-zinc-400">1</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Percentage Ramp Table -->
+      <section class="bg-gym-card rounded-3xl border border-gym-border overflow-hidden">
+        <div class="px-4 py-3 bg-zinc-900/70 border-b border-gym-border flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+          <span>% / Zone</span>
+          <span>Target Weight</span>
+          <span>Plates / Side</span>
+        </div>
+        <div id="percentage-list" class="divide-y divide-zinc-800/70">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Offline App Download Banner -->
+    <section class="bg-gradient-to-r from-zinc-900 to-zinc-900/60 rounded-3xl border border-zinc-800 p-4 flex items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <h3 class="text-xs font-extrabold text-white flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Works 100% Offline in Airplane Mode
+        </h3>
+        <p class="text-[11px] text-zinc-400 leading-relaxed">
+          Save this single-file app directly to your phone or add to your Home Screen.
+        </p>
+      </div>
+      <button onclick="downloadStandaloneApp()" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-zinc-950 font-extrabold text-xs shadow-lg shadow-amber-500/15 transition-all">
+        Download App (HTML)
+      </button>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * BARBELL MATH PRO — STATE & CONFIGURATION
+     * Supports LBS & KG, Competition/Bumper Plate Color Standards,
+     * LocalStorage persistence, Reverse Totalizer, and 1RM Percentage Ramp.
+     */
+
+    const STORAGE_KEY = 'barbell_math_pro_v1';
+
+    // Competition & Standard Gym Plate Definitions
+    // Heights (px) and widths (px) scale visually on the barbell sleeve
+    const PLATE_DEFS = {
+      lbs: [
+        { weight: 55, label: '55', color: '#dc2626', text: '#ffffff', border: '#991b1b', h: 136, w: 18, enabled: false },
+        { weight: 45, label: '45', color: '#2563eb', text: '#ffffff', border: '#1e40af', h: 136, w: 16, enabled: true },
+        { weight: 35, label: '35', color: '#eab308', text: '#09090b', border: '#a16207', h: 124, w: 15, enabled: true },
+        { weight: 25, label: '25', color: '#16a34a', text: '#ffffff', border: '#166534', h: 112, w: 14, enabled: true },
+        { weight: 15, label: '15', color: '#f4f4f5', text: '#09090b', border: '#a1a1aa', h: 96,  w: 13, enabled: true },
+        { weight: 10, label: '10', color: '#27272a', text: '#ffffff', border: '#52525b', h: 84,  w: 12, enabled: true },
+        { weight: 5,  label: '5',  color: '#3b82f6', text: '#ffffff', border: '#1d4ed8', h: 66,  w: 11, enabled: true },
+        { weight: 2.5,label: '2.5',color: '#22c55e', text: '#09090b', border: '#15803d', h: 54,  w: 10, enabled: true },
+        { weight: 1,  label: '1',  color: '#e4e4e7', text: '#09090b', border: '#71717a', h: 44,  w: 9,  enabled: false },
+        { weight: 0.5,label: '0.5',color: '#a1a1aa', text: '#09090b', border: '#52525b', h: 38,  w: 8,  enabled: false }
+      ],
+      kg: [
+        { weight: 25,  label: '25',  color: '#dc2626', text: '#ffffff', border: '#991b1b', h: 136, w: 17, enabled: true },
+        { weight: 20,  label: '20',  color: '#2563eb', text: '#ffffff', border: '#1e40af', h: 136, w: 15, enabled: true },
+        { weight: 15,  label: '15',  color: '#eab308', text: '#09090b', border: '#a16207', h: 122, w: 14, enabled: true },
+        { weight: 10,  label: '10',  color: '#16a34a', text: '#ffffff', border: '#166534', h: 108, w: 13, enabled: true },
+        { weight: 5,   label: '5',   color: '#f4f4f5', text: '#09090b', border: '#a1a1aa', h: 86,  w: 12, enabled: true },
+        { weight: 2.5, label: '2.5', color: '#dc2626', text: '#ffffff', border: '#991b1b', h: 68,  w: 11, enabled: true },
+        { weight: 2,   label: '2',   color: '#2563eb', text: '#ffffff', border: '#1e40af', h: 60,  w: 10, enabled: true },
+        { weight: 1.5, label: '1.5', color: '#eab308', text: '#09090b', border: '#a16207', h: 54,  w: 9,  enabled: true },
+        { weight: 1.25,label: '1.25',color: '#a1a1aa', text: '#09090b', border: '#52525b', h: 50,  w: 9,  enabled: true },
+        { weight: 1,   label: '1',   color: '#16a34a', text: '#ffffff', border: '#166534', h: 46,  w: 8,  enabled: true },
+        { weight: 0.5, label: '0.5', color: '#f4f4f5', text: '#09090b', border: '#a1a1aa', h: 40,  w: 8,  enabled: true }
+      ]
+    };
+
+    const BAR_OPTIONS = {
+      lbs: [
+        { id: 'mens', name: "Men's", weight: 45 },
+        { id: 'womens', name: "Women's", weight: 35 },
+        { id: 'tech', name: "Tech", weight: 15 },
+        { id: 'custom', name: "Custom", weight: 25 }
+      ],
+      kg: [
+        { id: 'mens', name: "Men's", weight: 20 },
+        { id: 'womens', name: "Women's", weight: 15 },
+        { id: 'tech', name: "Tech", weight: 7.5 },
+        { id: 'custom', name: "Custom", weight: 10 }
+      ]
+    };
+
+    const PRESETS = {
+      lbs: [135, 185, 225, 315],
+      kg: [60, 100, 140, 180]
+    };
+
+    const RAMP_PERCENTAGES = [
+      { pct: 50, zone: 'Warm-up' },
+      { pct: 60, zone: 'Warm-up' },
+      { pct: 70, zone: 'Build' },
+      { pct: 75, zone: 'Volume' },
+      { pct: 80, zone: 'Working' },
+      { pct: 85, zone: 'Heavy' },
+      { pct: 90, zone: 'Strength' },
+      { pct: 95, zone: 'Peaking' },
+      { pct: 100, zone: '1RM' },
+      { pct: 105, zone: 'PR Attempt' }
+    ];
+
+    // Default Application State
+    let state = {
+      unit: 'lbs',
+      activeTab: 'target',
+      targetWeight: { lbs: 135, kg: 60 },
+      barSelection: {
+        lbs: { id: 'mens', customWeight: 25 },
+        kg: { id: 'mens', customWeight: 10 }
+      },
+      inventory: {
+        lbs: {},
+        kg: {}
+      },
+      reversePlates: {
+        lbs: [45],
+        kg: [20]
+      },
+      oneRepMax: {
+        lbs: 225,
+        kg: 100
+      },
+      roundingMode: 'auto' // 'auto' (nearest loadable), '5', '1'
+    };
+
+    // Initialize default inventory map
+    ['lbs', 'kg'].forEach(u => {
+      PLATE_DEFS[u].forEach(p => {
+        state.inventory[u][p.weight] = p.enabled;
+      });
+    });
+
+    // Load saved state from localStorage
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = {
+            ...state,
+            ...parsed,
+            targetWeight: { ...state.targetWeight, ...(parsed.targetWeight || {}) },
+            barSelection: { ...state.barSelection, ...(parsed.barSelection || {}) },
+            inventory: {
+              lbs: { ...state.inventory.lbs, ...(parsed.inventory?.lbs || {}) },
+              kg: { ...state.inventory.kg, ...(parsed.inventory?.kg || {}) }
+            },
+            reversePlates: {
+              lbs: Array.isArray(parsed.reversePlates?.lbs) ? parsed.reversePlates.lbs : [45],
+              kg: Array.isArray(parsed.reversePlates?.kg) ? parsed.reversePlates.kg : [20]
+            },
+            oneRepMax: { ...state.oneRepMax, ...(parsed.oneRepMax || {}) }
+          };
+        }
+      } catch (e) {
+        console.warn('Could not load saved barbell settings:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save barbell settings:', e);
+      }
+    }
+
+    // Toast notification helper
+    let toastTimeout = null;
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const messageEl = document.getElementById('toast-message');
+      messageEl.textContent = msg;
+      container.classList.remove('opacity-0', '-translate-y-4');
+      container.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        container.classList.remove('opacity-100', 'translate-y-0');
+        container.classList.add('opacity-0', '-translate-y-4');
+      }, 2600);
+    }
+
+    // Helper: Get active barbell weight
+    function getBarWeight() {
+      const u = state.unit;
+      const sel = state.barSelection[u];
+      if (sel.id === 'custom') {
+        const val = parseFloat(sel.customWeight);
+        return isNaN(val) || val < 0 ? 0 : val;
+      }
+      const found = BAR_OPTIONS[u].find(b => b.id === sel.id);
+      return found ? found.weight : (u === 'lbs' ? 45 : 20);
+    }
+
+    function getBarName() {
+      const u = state.unit;
+      const sel = state.barSelection[u];
+      const w = getBarWeight();
+      if (sel.id === 'custom') return `${w} ${u} Custom Bar`;
+      const found = BAR_OPTIONS[u].find(b => b.id === sel.id);
+      return `${w} ${u} ${found ? found.name : ''} Bar`;
+    }
+
+    // Core Algorithm: Calculate exact plates per side for a target weight
+    function calculatePlatesForWeight(totalTarget) {
+      const u = state.unit;
+      const barW = getBarWeight();
+      const availablePlates = PLATE_DEFS[u]
+        .filter(p => state.inventory[u][p.weight])
+        .sort((a, b) => b.weight - a.weight);
+
+      if (totalTarget <= barW || isNaN(totalTarget)) {
+        return {
+          plates: [],
+          perSideWeight: 0,
+          actualTotal: barW,
+          remainder: totalTarget < barW ? +(totalTarget - barW).toFixed(2) : 0
+        };
+      }
+
+      let weightPerSide = (totalTarget - barW) / 2;
+      // Avoid floating-point precision drift (e.g., 1.2500000001)
+      let remaining = Math.round(weightPerSide * 1000) / 1000;
+      const loadedPlates = [];
+
+      for (const plate of availablePlates) {
+        while (remaining >= plate.weight - 0.0001) {
+          loadedPlates.push(plate);
+          remaining = Math.round((remaining - plate.weight) * 1000) / 1000;
+        }
+      }
+
+      const actualPerSide = loadedPlates.reduce((sum, p) => sum + p.weight, 0);
+      const actualTotal = Math.round((barW + actualPerSide * 2) * 100) / 100;
+      const unallocatedTotal = Math.round((totalTarget - actualTotal) * 100) / 100;
+
+      return {
+        plates: loadedPlates,
+        perSideWeight: Math.round(actualPerSide * 100) / 100,
+        actualTotal,
+        remainder: unallocatedTotal
+      };
+    }
+
+    // Switch Unit (LBS <-> KG)
+    function setUnit(newUnit) {
+      if (state.unit === newUnit) return;
+      state.unit = newUnit;
+      saveState();
+      renderAll();
+    }
+
+    // Switch Navigation Tab
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      renderAll();
+    }
+
+    // Target Weight Handlers
+    function handleTargetInput(val) {
+      const num = parseFloat(val);
+      state.targetWeight[state.unit] = isNaN(num) ? 0 : num;
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    function adjustTarget(delta) {
+      const u = state.unit;
+      // Scale delta slightly for KG if needed, or keep exact +/-5, +/-10 as requested
+      const current = parseFloat(state.targetWeight[u]) || 0;
+      const next = Math.max(0, Math.round((current + delta) * 10) / 10);
+      state.targetWeight[u] = next;
+      document.getElementById('target-weight-input').value = next;
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    function setTargetPreset(val) {
+      state.targetWeight[state.unit] = val;
+      document.getElementById('target-weight-input').value = val;
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    function resetTargetToBar() {
+      const barW = getBarWeight();
+      state.targetWeight[state.unit] = barW;
+      document.getElementById('target-weight-input').value = barW;
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    // Bar Selection Handlers
+    function selectBar(id) {
+      state.barSelection[state.unit].id = id;
+      saveState();
+      renderAll();
+    }
+
+    function handleCustomBarInput(val) {
+      const num = parseFloat(val);
+      state.barSelection[state.unit].customWeight = isNaN(num) ? 0 : num;
+      saveState();
+      updateVisualAndSummaries();
+      renderPercentageRamp();
+    }
+
+    // Inventory Toggle Handlers
+    function togglePlateInventory(weight) {
+      const u = state.unit;
+      state.inventory[u][weight] = !state.inventory[u][weight];
+      saveState();
+      renderInventoryGrid();
+      updateVisualAndSummaries();
+      renderPercentageRamp();
+    }
+
+    function enableAllPlates() {
+      const u = state.unit;
+      PLATE_DEFS[u].forEach(p => {
+        state.inventory[u][p.weight] = true;
+      });
+      saveState();
+      renderInventoryGrid();
+      updateVisualAndSummaries();
+      renderPercentageRamp();
+      showToast(`All ${u.toUpperCase()} plates enabled`);
+    }
+
+    // Reverse Plate Loader (Totalizer) Handlers
+    function addReversePlate(weight) {
+      const u = state.unit;
+      state.reversePlates[u].push(weight);
+      // Sort heaviest inside to lightest outside for realistic gym loading
+      state.reversePlates[u].sort((a, b) => b - a);
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    function undoLastReversePlate() {
+      const u = state.unit;
+      if (state.reversePlates[u].length > 0) {
+        // Remove the lightest/outermost plate
+        state.reversePlates[u].pop();
+        saveState();
+        updateVisualAndSummaries();
+      }
+    }
+
+    function clearReversePlates() {
+      state.reversePlates[state.unit] = [];
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    function removeReversePlateAtIndex(idx) {
+      const u = state.unit;
+      state.reversePlates[u].splice(idx, 1);
+      saveState();
+      updateVisualAndSummaries();
+    }
+
+    // 1RM & Percentage Ramp Handlers
+    function handle1RMInput(val) {
+      const num = parseFloat(val);
+      state.oneRepMax[state.unit] = isNaN(num) ? 0 : num;
+      // Sync both 1RM inputs (in Totalizer and Ramp tabs)
+      const revInput = document.getElementById('reverse-1rm-input');
+      const rampInput = document.getElementById('ramp-1rm-input');
+      if (revInput && document.activeElement !== revInput) revInput.value = num || '';
+      if (rampInput && document.activeElement !== rampInput) rampInput.value = num || '';
+      saveState();
+      updateReverse1RMPercentage();
+      renderPercentageRamp();
+    }
+
+    function adjustRampMax(delta) {
+      const u = state.unit;
+      const cur = parseFloat(state.oneRepMax[u]) || 0;
+      const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
+      state.oneRepMax[u] = next;
+      document.getElementById('ramp-1rm-input').value = next;
+      document.getElementById('reverse-1rm-input').value = next;
+      saveState();
+      updateReverse1RMPercentage();
+      renderPercentageRamp();
+    }
+
+    function setRoundingMode(mode) {
+      state.roundingMode = mode;
+      saveState();
+      renderRoundingButtons();
+      renderPercentageRamp();
+    }
+
+    function loadWeightFromRamp(weight) {
+      state.targetWeight[state.unit] = weight;
+      state.activeTab = 'target';
+      saveState();
+      renderAll();
+      showToast(`Loaded ${weight} ${state.unit} onto barbell`);
+    }
+
+    // Render Visual Barbell Sleeve Diagram
+    function renderBarbellDiagram(platesList, isInteractiveReverse = false) {
+      const container = document.getElementById('barbell-diagram');
+      const u = state.unit;
+
+      // Build Barbell Shaft + Collar + Sleeve + Plates
+      let platesHTML = '';
+      platesList.forEach((p, idx) => {
+        const clickAttr = isInteractiveReverse
+          ? `onclick="removeReversePlateAtIndex(${idx})" title="Tap to remove ${p.label} ${u}"`
+          : '';
+        const cursorClass = isInteractiveReverse ? 'cursor-pointer hover:brightness-110 active:scale-95' : '';
+        platesHTML += `
+          <div ${clickAttr}
+            style="height: ${p.h}px; width: ${Math.max(p.w + 6, 22)}px; background-color: ${p.color}; border-color: ${p.border}; color: ${p.text};"
+            class="plate-animate shrink-0 rounded-[5px] border-2 flex items-center justify-center shadow-md transition-transform select-none relative mx-[1px] ${cursorClass}">
+            <span class="font-mono font-black text-[10px] tracking-tighter -rotate-90 whitespace-nowrap">${p.label}</span>
+          </div>
+        `;
+      });
+
+      const emptyHint = platesList.length === 0
+        ? `<span class="ml-4 text-xs font-semibold text-zinc-600 italic">${isInteractiveReverse ? 'Tap plates below to load sleeve' : 'No plates required'}</span>`
+        : '';
+
+      container.innerHTML = `
+        <div class="flex items-center min-w-full py-2">
+          <!-- Left Knurled Barbell Shaft -->
+          <div class="w-12 sm:w-16 h-4 bg-gradient-to-b from-zinc-400 via-zinc-300 to-zinc-500 rounded-l-sm shrink-0 shadow-inner relative">
+            <div class="absolute inset-y-0 right-2 w-4 bg-zinc-600/40"></div>
+          </div>
+          <!-- Barbell Collar Stop -->
+          <div class="w-3.5 h-9 bg-gradient-to-b from-zinc-300 via-zinc-400 to-zinc-600 rounded-sm border-x border-zinc-700 shrink-0 shadow-md z-10"></div>
+          <!-- Loaded Plates Stack -->
+          <div class="flex items-center z-10">
+            ${platesHTML}
+          </div>
+          <!-- Remaining Chrome Sleeve -->
+          <div class="flex-1 min-w-[64px] h-6 bg-gradient-to-b from-zinc-300 via-zinc-200 to-zinc-500 rounded-r-md border-y border-r border-zinc-500/50 flex items-center shadow-inner">
+            ${emptyHint}
+          </div>
+        </div>
+      `;
+    }
+
+    // Group identical plates into badges (e.g., "2 × 45", "1 × 25")
+    function renderPlateSummaryPills(platesList) {
+      const summaryEl = document.getElementById('plate-text-summary');
+      const u = state.unit;
+
+      if (!platesList || platesList.length === 0) {
+        summaryEl.innerHTML = `<span class="text-zinc-500 font-medium">Empty barbell (${getBarWeight()} ${u})</span>`;
+        return;
+      }
+
+      const counts = [];
+      platesList.forEach(p => {
+        const existing = counts.find(c => c.weight === p.weight);
+        if (existing) existing.count++;
+        else counts.push({ ...p, count: 1 });
+      });
+
+      summaryEl.innerHTML = counts.map(c => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800/90 border border-zinc-700/80 text-xs font-mono font-bold text-white">
+          <span class="w-2.5 h-2.5 rounded-full border border-black/30" style="background-color: ${c.color}"></span>
+          <span>${c.count}×</span>
+          <span class="text-amber-400">${c.label}</span>
+        </span>
+      `).join('');
+    }
+
+    function updateReverse1RMPercentage() {
+      const u = state.unit;
+      const barW = getBarWeight();
+      const sideWeight = state.reversePlates[u].reduce((a, b) => a + b, 0);
+      const total = barW + sideWeight * 2;
+      const max = parseFloat(state.oneRepMax[u]);
+      const badge = document.getElementById('reverse-1rm-pct');
+
+      if (!max || max <= 0) {
+        badge.textContent = '-- % 1RM';
+      } else {
+        const pct = Math.round((total / max) * 1000) / 10;
+        badge.textContent = `${pct}% 1RM`;
+      }
+    }
+
+    // Master update for diagram & numeric readouts
+    function updateVisualAndSummaries() {
+      const u = state.unit;
+      const barW = getBarWeight();
+      const warningEl = document.getElementById('remainder-warning');
+
+      document.getElementById('bar-label-badge').textContent = getBarName();
+      document.getElementById('current-bar-display').textContent = `${barW} ${u}`;
+
+      if (state.activeTab === 'target') {
+        const target = parseFloat(state.targetWeight[u]) || 0;
+        const result = calculatePlatesForWeight(target);
+
+        document.getElementById('per-side-badge').textContent = `${result.perSideWeight} ${u} / side`;
+        renderBarbellDiagram(result.plates, false);
+        renderPlateSummaryPills(result.plates);
+
+        if (target < barW && target > 0) {
+          warningEl.textContent = `Target is below bar weight (${barW} ${u})`;
+          warningEl.classList.remove('hidden');
+        } else if (Math.abs(result.remainder) >= 0.01) {
+          warningEl.textContent = `Closest loadable: ${result.actualTotal} ${u} (${result.remainder > 0 ? '+' : ''}${result.remainder} ${u} diff)`;
+          warningEl.classList.remove('hidden');
+        } else {
+          warningEl.classList.add('hidden');
+        }
+      } else if (state.activeTab === 'reverse') {
+        const plateWeights = state.reversePlates[u];
+        const plateObjs = plateWeights.map(w => PLATE_DEFS[u].find(p => p.weight === w)).filter(Boolean);
+        const sideWeight = Math.round(plateWeights.reduce((a, b) => a + b, 0) * 100) / 100;
+        const totalWeight = Math.round((barW + sideWeight * 2) * 100) / 100;
+
+        document.getElementById('per-side-badge').textContent = `${sideWeight} ${u} / side`;
+        renderBarbellDiagram(plateObjs, true);
+        renderPlateSummaryPills(plateObjs);
+        warningEl.classList.add('hidden');
+
+        // Update Totalizer Big Display
+        document.getElementById('reverse-total-display').innerHTML = `${totalWeight} <span class="text-xl font-bold text-zinc-500">${u}</span>`;
+        const converted = u === 'lbs'
+          ? `≈ ${(totalWeight * 0.45359237).toFixed(1)} kg`
+          : `≈ ${(totalWeight * 2.20462262).toFixed(1)} lbs`;
+        document.getElementById('reverse-alt-unit').textContent = converted;
+        updateReverse1RMPercentage();
+      }
+    }
+
+    function renderBarSelector() {
+      const u = state.unit;
+      const sel = state.barSelection[u];
+      const grid = document.getElementById('bar-options-grid');
+
+      grid.innerHTML = BAR_OPTIONS[u].map(b => {
+        const isActive = sel.id === b.id;
+        const displayW = b.id === 'custom' ? (sel.customWeight || '?') : b.weight;
+        return `
+          <button onclick="selectBar('${b.id}')"
+            class="p-2.5 rounded-2xl border text-center transition-all active:scale-95 ${
+              isActive
+                ? 'bg-amber-500/15 border-amber-500 text-white shadow-sm'
+                : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+            }">
+            <div class="font-mono text-sm font-extrabold ${isActive ? 'text-amber-400' : ''}">${displayW}</div>
+            <div class="text-[10px] font-semibold uppercase tracking-wide mt-0.5">${b.name}</div>
+          </button>
+        `;
+      }).join('');
+
+      const customWrap = document.getElementById('custom-bar-wrapper');
+      if (sel.id === 'custom') {
+        customWrap.classList.remove('hidden');
+        document.getElementById('custom-bar-input').value = sel.customWeight;
+      } else {
+        customWrap.classList.add('hidden');
+      }
+    }
+
+    function renderInventoryGrid() {
+      const u = state.unit;
+      const grid = document.getElementById('inventory-grid');
+
+      grid.innerHTML = PLATE_DEFS[u].map(p => {
+        const enabled = !!state.inventory[u][p.weight];
+        return `
+          <button onclick="togglePlateInventory(${p.weight})"
+            class="flex items-center justify-between px-3 py-2.5 rounded-xl border transition-all active:scale-95 ${
+              enabled
+                ? 'bg-zinc-800/90 border-zinc-600 text-white shadow-sm'
+                : 'bg-zinc-950/50 border-zinc-800/60 text-zinc-600 opacity-55'
+            }">
+            <span class="w-3.5 h-3.5 rounded-full border border-black/40 shrink-0" style="background-color: ${p.color}"></span>
+            <span class="font-mono text-xs font-extrabold">${p.label}</span>
+            <span class="text-[10px] font-bold ${enabled ? 'text-emerald-400' : 'text-zinc-600'}">${enabled ? 'ON' : 'OFF'}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderReverseButtons() {
+      const u = state.unit;
+      const container = document.getElementById('reverse-plate-buttons');
+
+      container.innerHTML = PLATE_DEFS[u].map(p => `
+        <button onclick="addReversePlate(${p.weight})"
+          class="flex items-center gap-3 p-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-zinc-700/80 transition-all shadow">
+          <span class="w-7 h-7 rounded-full border-2 flex items-center justify-center font-mono text-[10px] font-black shrink-0 shadow"
+            style="background-color: ${p.color}; border-color: ${p.border}; color: ${p.text};">
+            +
+          </span>
+          <div class="text-left">
+            <div class="font-mono text-base font-extrabold text-white leading-none">${p.label} <span class="text-[11px] font-semibold text-zinc-400">${u}</span></div>
+            <div class="text-[10px] font-semibold text-zinc-500 mt-0.5">+${p.weight * 2} total</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function renderRoundingButtons() {
+      ['auto', '5', '1'].forEach(mode => {
+        const btn = document.getElementById(`round-${mode}`);
+        if (state.roundingMode === mode) {
+          btn.className = 'px-2.5 py-1 rounded-lg font-bold bg-zinc-800 text-amber-400 transition-all';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg font-bold text-zinc-400 hover:text-white transition-all';
+        }
+      });
+    }
+
+    function renderPercentageRamp() {
+      const u = state.unit;
+      const max = parseFloat(state.oneRepMax[u]) || 0;
+      const barW = getBarWeight();
+      const listEl = document.getElementById('percentage-list');
+
+      // Find smallest available plate pair increment for 'auto' loadable rounding
+      const enabledPlates = PLATE_DEFS[u].filter(p => state.inventory[u][p.weight]);
+      const minPlate = enabledPlates.length > 0 ? Math.min(...enabledPlates.map(p => p.weight)) : (u === 'lbs' ? 2.5 : 1.25);
+      const step = minPlate * 2;
+
+      listEl.innerHTML = RAMP_PERCENTAGES.map(item => {
+        const rawWeight = max * (item.pct / 100);
+        let targetW = rawWeight;
+
+        if (state.roundingMode === 'auto') {
+          targetW = Math.max(barW, Math.round(rawWeight / step) * step);
+        } else if (state.roundingMode === '5') {
+          targetW = Math.max(barW, Math.round(rawWeight / 5) * 5);
+        } else {
+          targetW = Math.max(barW, Math.round(rawWeight));
+        }
+        targetW = Math.round(targetW * 100) / 100;
+
+        const calc = calculatePlatesForWeight(targetW);
+        const counts = [];
+        calc.plates.forEach(p => {
+          const ex = counts.find(c => c.weight === p.weight);
+          if (ex) ex.count++;
+          else counts.push({ ...p, count: 1 });
+        });
+
+        const plateText = counts.length === 0
+          ? `<span class="text-zinc-500 text-xs">Empty Bar</span>`
+          : counts.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] font-bold text-zinc-200">${c.count}×${c.label}</span>`).join(' ');
+
+        const isWorking = item.pct >= 80 && item.pct <= 95;
+        const isMax = item.pct >= 100;
+
+        return `
+          <button onclick="loadWeightFromRamp(${calc.actualTotal})"
+            class="w-full px-4 py-3 flex items-center justify-between gap-2 hover:bg-zinc-800/50 active:bg-zinc-800 transition-colors text-left">
+            <div class="w-20 shrink-0">
+              <span class="font-mono text-sm font-extrabold ${isMax ? 'text-amber-400' : isWorking ? 'text-white' : 'text-zinc-300'}">${item.pct}%</span>
+              <div class="text-[10px] font-semibold text-zinc-500">${item.zone}</div>
+            </div>
+            <div class="font-mono text-base font-black text-white">
+              ${calc.actualTotal} <span class="text-xs font-semibold text-zinc-500">${u}</span>
+            </div>
+            <div class="flex flex-wrap justify-end gap-1 max-w-[44%]">
+              ${plateText}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const u = state.unit;
+
+      // Update Unit Buttons
+      const lbsBtn = document.getElementById('unit-lbs');
+      const kgBtn = document.getElementById('unit-kg');
+      if (u === 'lbs') {
+        lbsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-amber-500 text-zinc-950 shadow';
+        kgBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-zinc-400 hover:text-white';
+      } else {
+        kgBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-amber-500 text-zinc-950 shadow';
+        lbsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-zinc-400 hover:text-white';
+      }
+
+      // Update Tabs & Views
+      ['target', 'reverse', 'percent'].forEach(t => {
+        const tabBtn = document.getElementById(`tab-${t}`);
+        const viewEl = document.getElementById(`view-${t}`);
+        if (state.activeTab === t) {
+          tabBtn.className = 'py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-zinc-800 text-white shadow border border-zinc-700';
+          viewEl.classList.remove('hidden');
+        } else {
+          tabBtn.className = 'py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-zinc-400 hover:text-white';
+          viewEl.classList.add('hidden');
+        }
+      });
+
+      // Show/hide visual barbell card on Ramp tab to keep ramp list compact on mobile
+      const visualCard = document.getElementById('barbell-visual-card');
+      if (state.activeTab === 'percent') {
+        visualCard.classList.add('hidden');
+      } else {
+        visualCard.classList.remove('hidden');
+      }
+
+      // Sync Input Fields & Unit Labels
+      document.getElementById('target-weight-input').value = state.targetWeight[u];
+      document.getElementById('input-unit-label').textContent = u.toUpperCase();
+      document.getElementById('ramp-1rm-input').value = state.oneRepMax[u];
+      document.getElementById('reverse-1rm-input').value = state.oneRepMax[u] || '';
+      document.getElementById('ramp-unit-label').textContent = u.toUpperCase();
+
+      // Render Quick Presets
+      document.getElementById('quick-presets').innerHTML = PRESETS[u].map(val => `
+        <button onclick="setTargetPreset(${val})"
+          class="py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-zinc-800 font-mono text-xs font-extrabold text-zinc-300 hover:text-amber-400 transition-all">
+          ${val} ${u}
+        </button>
+      `).join('');
+
+      renderBarSelector();
+      renderInventoryGrid();
+      renderReverseButtons();
+      renderRoundingButtons();
+      updateVisualAndSummaries();
+      renderPercentageRamp();
+    }
+
+    /**
+     * OFFLINE DOWNLOAD & PWA SERVICE WORKER SUPPORT
+     * Allows users to download the standalone single-file HTML directly to their phone.
+     */
+    function downloadStandaloneApp() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'barbell-math-calculator.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded barbell-math-calculator.html!');
+      } catch (err) {
+        showToast('Use browser Share → Add to Home Screen');
+      }
+    }
+
+    // Register Inline PWA Manifest & Service Worker when served over HTTPS/localhost
+    function initOfflinePWA() {
+      try {
+        // Dynamic Web App Manifest
+        const manifest = {
+          name: 'Barbell Math Pro',
+          short_name: 'Barbell Math',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          icons: [{
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f59e0b'/%3E%3Cpath d='M25 32v36M75 32v36M14 40v20M86 40v20M10 50h80' stroke='%2309090b' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E",
+            sizes: '192x192',
+            type: 'image/svg+xml'
+          }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        // Register Service Worker if supported in current context
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'barbell-math-offline-v1';
+            self.addEventListener('install', (e) => {
+              self.skipWaiting();
+              e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./'])));
+            });
+            self.addEventListener('fetch', (e) => {
+              e.respondWith(
+                caches.match(e.request).then((cached) => cached || fetch(e.request).then((resp) => {
+                  const clone = resp.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+                  return resp;
+                }).catch(() => cached))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (e) {
+        // Safe fallback when opened directly from local file:// storage
+      }
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+      initOfflinePWA();
+    });
+  </script>
+</body>
+</html>
