@@ -104,13 +104,6 @@
           </button>
         </div>
 
-        <!-- Download Standalone App Button -->
-        <button onclick="downloadStandaloneApp()" title="Download Offline App to Phone" class="p-2.5 rounded-xl bg-gym-card hover:bg-gym-elevated border border-gym-border text-amber-400 active:scale-95 transition-all flex items-center gap-1.5">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span class="text-xs font-bold hidden sm:inline">Save App</span>
-        </button>
       </div>
     </div>
   </header>
@@ -323,22 +316,6 @@
         </div>
       </section>
     </div>
-
-    <!-- Bottom Offline App Download Banner -->
-    <section class="bg-gradient-to-r from-zinc-900 to-zinc-900/60 rounded-3xl border border-zinc-800 p-4 flex items-center justify-between gap-3">
-      <div class="space-y-0.5">
-        <h3 class="text-xs font-extrabold text-white flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Works 100% Offline in Airplane Mode
-        </h3>
-        <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Save this single-file app directly to your phone or add to your Home Screen.
-        </p>
-      </div>
-      <button onclick="downloadStandaloneApp()" class="shrink-0 px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-zinc-950 font-extrabold text-xs shadow-lg shadow-amber-500/15 transition-all">
-        Download App (HTML)
-      </button>
-    </section>
 
   </main>
 
@@ -1045,28 +1022,6 @@
       renderRoundingButtons();
       updateVisualAndSummaries();
       renderPercentageRamp();
-    }
-
-    /**
-     * OFFLINE DOWNLOAD & PWA SERVICE WORKER SUPPORT
-     * Allows users to download the standalone single-file HTML directly to their phone.
-     */
-    function downloadStandaloneApp() {
-      try {
-        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'barbell-math-calculator.html';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('Downloaded barbell-math-calculator.html!');
-      } catch (err) {
-        showToast('Use browser Share → Add to Home Screen');
-      }
     }
 
     // Register Inline PWA Manifest & Service Worker when served over HTTPS/localhost
